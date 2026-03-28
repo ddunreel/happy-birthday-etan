@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happy Birthday Etan!!</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #0a0a2e;
+    color: #fff;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Confetti */
+  .confetti-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+  .confetti {
+    position: absolute; top: -20px; width: 10px; height: 10px; opacity: 0.8;
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    to { transform: translateY(105vh) rotate(720deg); }
+  }
+
+  /* Header */
+  .header {
+    text-align: center; padding: 40px 20px 20px; position: relative; z-index: 1;
+  }
+  .header h1 {
+    font-size: 3.5em; background: linear-gradient(135deg, #ff6ec4, #ffd86f, #43e97b);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  .header p { font-size: 1.3em; color: #ccc; margin-top: 10px; }
+
+  /* Game selector */
+  .game-selector {
+    display: flex; justify-content: center; gap: 15px; padding: 20px;
+    flex-wrap: wrap; position: relative; z-index: 1;
+  }
+  .game-btn {
+    padding: 14px 28px; border: none; border-radius: 12px; font-size: 1.1em;
+    cursor: pointer; font-weight: bold; transition: all 0.3s;
+  }
+  .game-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+  .btn-pong { background: linear-gradient(135deg, #43e97b, #38f9d7); color: #0a0a2e; }
+  .btn-cube { background: linear-gradient(135deg, #fa709a, #fee140); color: #0a0a2e; }
+  .game-btn.active { outline: 3px solid #fff; transform: translateY(-3px); }
+
+  /* Game area */
+  .game-container {
+    max-width: 800px; margin: 10px auto 40px; padding: 0 20px;
+    position: relative; z-index: 1;
+  }
+  .game-panel { display: none; }
+  .game-panel.active { display: block; }
+
+  /* Pong */
+  #pong-canvas {
+    display: block; margin: 0 auto; background: #111; border-radius: 12px;
+    border: 2px solid #333; max-width: 100%;
+  }
+  .pong-info { text-align: center; color: #aaa; margin-top: 10px; font-size: 0.95em; }
+
+  /* Rubik's Cube */
+  .cube-wrapper { text-align: center; }
+  .cube-scene {
+    width: 180px; height: 180px; perspective: 600px;
+    margin: 10px auto; position: relative;
+  }
+  .cube {
+    width: 100%; height: 100%; position: relative;
+    transform-style: preserve-3d; transition: transform 0.4s;
+    transform: rotateX(-25deg) rotateY(-30deg);
+  }
+  .cube-face {
+    position: absolute; width: 180px; height: 180px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px;
+    background: #111; border-radius: 4px;
+  }
+  .cube-face.front  { transform: translateZ(90px); }
+  .cube-face.back   { transform: rotateY(180deg) translateZ(90px); }
+  .cube-face.left   { transform: rotateY(-90deg) translateZ(90px); }
+  .cube-face.right  { transform: rotateY(90deg) translateZ(90px); }
+  .cube-face.top    { transform: rotateX(90deg) translateZ(90px); }
+  .cube-face.bottom { transform: rotateX(-90deg) translateZ(90px); }
+  .cube-cell {
+    border-radius: 4px; transition: background 0.3s;
+  }
+  .cube-controls {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    margin: 15px 0;
+  }
+  .cube-controls button {
+    padding: 8px 16px; border: none; border-radius: 8px;
+    background: #222; color: #fff; font-size: 0.95em; cursor: pointer;
+    transition: background 0.2s;
+  }
+  .cube-controls button:hover { background: #444; }
+  .cube-controls button.action { background: #e74c3c; font-weight: bold; }
+  .cube-controls button.action:hover { background: #c0392b; }
+  .cube-status { color: #aaa; margin: 8px 0; font-size: 0.95em; }
+  .cube-moves { color: #43e97b; font-size: 1.1em; margin: 5px 0; }
+</style>
+</head>
+<body>
+
+<div class="confetti-container" id="confetti"></div>
+
+<div class="header">
+  <h1>Happy Birthday Etan!!</h1>
+  <p>Pick a game and have fun!</p>
+</div>
+
+<div class="game-selector">
+  <button class="game-btn btn-pong active" onclick="switchGame('pong')">Table Tennis</button>
+  <button class="game-btn btn-cube" onclick="switchGame('cube')">Rubik's Cube</button>
+</div>
+
+<div class="game-container">
+  <!-- PONG -->
+  <div id="pong-panel" class="game-panel active">
+    <canvas id="pong-canvas" width="700" height="450"></canvas>
+    <div class="pong-info">Move your mouse (or touch) up/down to control the left paddle. First to 5 wins!</div>
+  </div>
+
+  <!-- RUBIK'S CUBE -->
+  <div id="cube-panel" class="game-panel">
+    <div class="cube-wrapper">
+      <div class="cube-moves">Moves: <span id="move-count">0</span></div>
+      <div class="cube-scene">
+        <div class="cube" id="rubik-cube"></div>
+      </div>
+      <div class="cube-controls">
+        <button onclick="rotateFace('U')">U</button>
+        <button onclick="rotateFace('D')">D</button>
+        <button onclick="rotateFace('L')">L</button>
+        <button onclick="rotateFace('R')">R</button>
+        <button onclick="rotateFace('F')">F</button>
+        <button onclick="rotateFace('B')">B</button>
+        <button onclick="rotateFace('Ui')">U'</button>
+        <button onclick="rotateFace('Di')">D'</button>
+        <button onclick="rotateFace('Li')">L'</button>
+        <button onclick="rotateFace('Ri')">R'</button>
+        <button onclick="rotateFace('Fi')">F'</button>
+        <button onclick="rotateFace('Bi')">B'</button>
+      </div>
+      <div class="cube-controls">
+        <button class="action" onclick="scrambleCube()">Scramble</button>
+        <button class="action" onclick="resetCube()">Reset</button>
+      </div>
+      <div class="cube-status">Click the letter buttons to rotate faces. U=Up, D=Down, L=Left, R=Right, F=Front, B=Back. ' = counter-clockwise.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =================== CONFETTI =================== */
+(function() {
+  const container = document.getElementById('confetti');
+  const colors = ['#ff6ec4','#ffd86f','#43e97b','#38f9d7','#fa709a','#fee140','#a18cd1','#fbc2eb'];
+  for (let i = 0; i < 60; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + '%';
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.width = (6 + Math.random() * 8) + 'px';
+    c.style.height = c.style.width;
+    c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    c.style.animationDuration = (3 + Math.random() * 5) + 's';
+    c.style.animationDelay = (Math.random() * 6) + 's';
+    container.appendChild(c);
+  }
+})();
+
+/* =================== GAME SWITCH =================== */
+function switchGame(game) {
+  document.querySelectorAll('.game-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.game-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(game + '-panel').classList.add('active');
+  document.querySelector('.btn-' + game).classList.add('active');
+}
+
+/* =================== PONG =================== */
+(function() {
+  const canvas = document.getElementById('pong-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = 700, H = 450;
+
+  const paddle = { w: 12, h: 80 };
+  const player = { x: 20, y: H/2 - 40, score: 0 };
+  const cpu = { x: W - 32, y: H/2 - 40, score: 0, speed: 3.5 };
+  const ball = { x: W/2, y: H/2, r: 8, dx: 5, dy: 3 };
+  const WIN = 5;
+  let gameOver = false;
+  let winner = '';
+
+  function resetBall(dir) {
+    ball.x = W/2; ball.y = H/2;
+    ball.dx = 5 * (dir || (Math.random() > 0.5 ? 1 : -1));
+    ball.dy = (2 + Math.random() * 2) * (Math.random() > 0.5 ? 1 : -1);
+  }
+
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleY = H / rect.height;
+    player.y = (e.clientY - rect.top) * scaleY - paddle.h / 2;
+    player.y = Math.max(0, Math.min(H - paddle.h, player.y));
+  });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const scaleY = H / rect.height;
+    player.y = (e.touches[0].clientY - rect.top) * scaleY - paddle.h / 2;
+    player.y = Math.max(0, Math.min(H - paddle.h, player.y));
+  }, { passive: false });
+
+  function update() {
+    if (gameOver) return;
+
+    ball.x += ball.dx; ball.y += ball.dy;
+
+    if (ball.y - ball.r <= 0 || ball.y + ball.r >= H) ball.dy *= -1;
+
+    // Player paddle
+    if (ball.x - ball.r <= player.x + paddle.w && ball.y >= player.y && ball.y <= player.y + paddle.h && ball.dx < 0) {
+      ball.dx *= -1.05;
+      ball.dy += (ball.y - (player.y + paddle.h/2)) * 0.15;
+    }
+    // CPU paddle
+    if (ball.x + ball.r >= cpu.x && ball.y >= cpu.y && ball.y <= cpu.y + paddle.h && ball.dx > 0) {
+      ball.dx *= -1.05;
+      ball.dy += (ball.y - (cpu.y + paddle.h/2)) * 0.15;
+    }
+
+    // Clamp speed
+    const maxS = 12;
+    const spd = Math.sqrt(ball.dx*ball.dx + ball.dy*ball.dy);
+    if (spd > maxS) { ball.dx *= maxS/spd; ball.dy *= maxS/spd; }
+
+    // Score
+    if (ball.x < 0) { cpu.score++; resetBall(1); }
+    if (ball.x > W) { player.score++; resetBall(-1); }
+
+    if (player.score >= WIN) { gameOver = true; winner = 'You Win! Happy Birthday!'; }
+    if (cpu.score >= WIN) { gameOver = true; winner = 'CPU Wins! Try again!'; }
+
+    // CPU AI
+    const cpuCenter = cpu.y + paddle.h / 2;
+    if (cpuCenter < ball.y - 10) cpu.y += cpu.speed;
+    if (cpuCenter > ball.y + 10) cpu.y -= cpu.speed;
+    cpu.y = Math.max(0, Math.min(H - paddle.h, cpu.y));
+  }
+
+  function draw() {
+    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H);
+
+    // Center line
+    ctx.setLineDash([8, 8]); ctx.strokeStyle = '#333'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(W/2, 0); ctx.lineTo(W/2, H); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Paddles
+    ctx.fillStyle = '#43e97b';
+    ctx.fillRect(player.x, player.y, paddle.w, paddle.h);
+    ctx.fillStyle = '#fa709a';
+    ctx.fillRect(cpu.x, cpu.y, paddle.w, paddle.h);
+
+    // Ball
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+
+    // Score
+    ctx.font = 'bold 48px monospace'; ctx.fillStyle = '#333'; ctx.textAlign = 'center';
+    ctx.fillText(player.score, W/2 - 60, 60);
+    ctx.fillText(cpu.score, W/2 + 60, 60);
+
+    if (gameOver) {
+      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffd86f'; ctx.font = 'bold 36px sans-serif';
+      ctx.fillText(winner, W/2, H/2);
+      ctx.font = '20px sans-serif'; ctx.fillStyle = '#aaa';
+      ctx.fillText('Click to play again', W/2, H/2 + 40);
+    }
+  }
+
+  canvas.addEventListener('click', () => {
+    if (gameOver) {
+      player.score = 0; cpu.score = 0;
+      gameOver = false; winner = '';
+      resetBall();
+    }
+  });
+
+  function loop() { update(); draw(); requestAnimationFrame(loop); }
+  loop();
+})();
+
+/* =================== RUBIK'S CUBE =================== */
+(function() {
+  // Colors: Front=green, Back=blue, Left=orange, Right=red, Top=white, Bottom=yellow
+  const COLORS = {
+    F: '#00d15e', B: '#0066ff', L: '#ff8c00', R: '#e60000', U: '#ffffff', D: '#ffd700'
+  };
+  const FACE_ORDER = ['F','B','L','R','U','D'];
+  const FACE_CLASS = { F:'front', B:'back', L:'left', R:'right', U:'top', D:'bottom' };
+
+  let state = {};
+  let moves = 0;
+
+  function initState() {
+    state = {};
+    FACE_ORDER.forEach(f => { state[f] = Array(9).fill(COLORS[f]); });
+    moves = 0;
+    document.getElementById('move-count').textContent = '0';
+  }
+
+  function renderCube() {
+    const cube = document.getElementById('rubik-cube');
+    cube.innerHTML = '';
+    FACE_ORDER.forEach(f => {
+      const face = document.createElement('div');
+      face.className = 'cube-face ' + FACE_CLASS[f];
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cube-cell';
+        cell.style.background = state[f][i];
+        face.appendChild(cell);
+      }
+      cube.appendChild(face);
+    });
+  }
+
+  function rotateFaceCW(f) {
+    const s = state[f];
+    state[f] = [s[6],s[3],s[0], s[7],s[4],s[1], s[8],s[5],s[2]];
+  }
+  function rotateFaceCCW(f) {
+    const s = state[f];
+    state[f] = [s[2],s[5],s[8], s[1],s[4],s[7], s[0],s[3],s[6]];
+  }
+
+  function cycle4(a, ai, b, bi, c, ci, d, di) {
+    const tmp = [state[a][ai[0]], state[a][ai[1]], state[a][ai[2]]];
+    [state[a][ai[0]], state[a][ai[1]], state[a][ai[2]]] = [state[d][di[0]], state[d][di[1]], state[d][di[2]]];
+    [state[d][di[0]], state[d][di[1]], state[d][di[2]]] = [state[c][ci[0]], state[c][ci[1]], state[c][ci[2]]];
+    [state[c][ci[0]], state[c][ci[1]], state[c][ci[2]]] = [state[b][bi[0]], state[b][bi[1]], state[b][bi[2]]];
+    [state[b][bi[0]], state[b][bi[1]], state[b][bi[2]]] = tmp;
+  }
+
+  const moveMap = {
+    U()  { rotateFaceCW('U');  cycle4('F',[0,1,2],'L',[0,1,2],'B',[0,1,2],'R',[0,1,2]); },
+    Ui() { rotateFaceCCW('U'); cycle4('F',[0,1,2],'R',[0,1,2],'B',[0,1,2],'L',[0,1,2]); },
+    D()  { rotateFaceCW('D');  cycle4('F',[6,7,8],'R',[6,7,8],'B',[6,7,8],'L',[6,7,8]); },
+    Di() { rotateFaceCCW('D'); cycle4('F',[6,7,8],'L',[6,7,8],'B',[6,7,8],'R',[6,7,8]); },
+    F()  { rotateFaceCW('F');  cycle4('U',[6,7,8],'R',[0,3,6],'D',[2,1,0],'L',[8,5,2]); },
+    Fi() { rotateFaceCCW('F'); cycle4('U',[6,7,8],'L',[8,5,2],'D',[2,1,0],'R',[0,3,6]); },
+    B()  { rotateFaceCW('B');  cycle4('U',[2,1,0],'L',[0,3,6],'D',[6,7,8],'R',[8,5,2]); },
+    Bi() { rotateFaceCCW('B'); cycle4('U',[2,1,0],'R',[8,5,2],'D',[6,7,8],'L',[0,3,6]); },
+    L()  { rotateFaceCW('L');  cycle4('U',[0,3,6],'F',[0,3,6],'D',[0,3,6],'B',[8,5,2]); },
+    Li() { rotateFaceCCW('L'); cycle4('U',[0,3,6],'B',[8,5,2],'D',[0,3,6],'F',[0,3,6]); },
+    R()  { rotateFaceCW('R');  cycle4('U',[8,5,2],'B',[0,3,6],'D',[8,5,2],'F',[8,5,2]); },
+    Ri() { rotateFaceCCW('R'); cycle4('U',[8,5,2],'F',[8,5,2],'D',[8,5,2],'B',[0,3,6]); },
+  };
+
+  window.rotateFace = function(m) {
+    moveMap[m]();
+    moves++;
+    document.getElementById('move-count').textContent = moves;
+    renderCube();
+    checkSolved();
+  };
+
+  function checkSolved() {
+    const solved = FACE_ORDER.every(f => state[f].every(c => c === state[f][0]));
+    if (solved && moves > 0) {
+      setTimeout(() => alert('Solved in ' + moves + ' moves! Happy Birthday Etan!!'), 100);
+    }
+  }
+
+  window.scrambleCube = function() {
+    initState();
+    const moveNames = Object.keys(moveMap);
+    for (let i = 0; i < 20; i++) {
+      moveMap[moveNames[Math.floor(Math.random() * moveNames.length)]]();
+    }
+    moves = 0;
+    document.getElementById('move-count').textContent = '0';
+    renderCube();
+  };
+
+  window.resetCube = function() { initState(); renderCube(); };
+
+  initState();
+  renderCube();
+})();
+</script>
+</body>
+</html>
